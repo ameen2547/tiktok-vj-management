@@ -1,0 +1,1972 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>TikTok User & VJ Team Filter System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Kanit', sans-serif; }
+
+    @keyframes rowSlideFadeIn {
+      0% { opacity: 0; transform: translateY(-10px) scale(0.99); background-color: #fef08a; }
+      50% { background-color: #fde047; }
+      100% { opacity: 1; transform: translateY(0) scale(1); background-color: transparent; }
+    }
+
+    @keyframes pulseUpdatedRow {
+      0% { background-color: #fef3c7; }
+      50% { background-color: #fde68a; }
+      100% { background-color: transparent; }
+    }
+
+    .animate-row-insert { animation: rowSlideFadeIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .animate-row-update { animation: pulseUpdatedRow 1.5s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+
+  <!-- Status Alert Modal -->
+  <div id="status-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 transition-all">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-sm w-full p-6 text-center space-y-4">
+      <div id="status-modal-icon-bg" class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl mx-auto shadow-md">
+        <i id="status-modal-icon" class="fa-solid fa-circle-check"></i>
+      </div>
+      <div class="space-y-1">
+        <h3 id="status-modal-title" class="text-lg font-bold text-slate-800">แจ้งเตือนสถานะ</h3>
+        <p id="status-modal-message" class="text-xs text-slate-600 font-medium leading-relaxed whitespace-pre-line">รายละเอียดข้อความ</p>
+      </div>
+      <div id="status-modal-actions" class="pt-2 flex justify-center gap-3">
+        <button onclick="closeStatusModal()" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold py-2.5 rounded-xl transition-all shadow-xs">
+          ตกลง / 确定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal หน้าจอ Login -->
+  <div id="login-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-md w-full p-8 space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 bg-gradient-to-tr from-pink-600 to-rose-500 text-white rounded-2xl flex items-center justify-center text-3xl mx-auto shadow-lg shadow-pink-500/30">
+          <i class="fa-brands fa-tiktok"></i>
+        </div>
+        <h2 id="lang-login-title" class="text-2xl font-bold text-slate-800">เข้าสู่ระบบ (System Login)</h2>
+        <p id="lang-login-subtitle" class="text-xs text-slate-500">กรุณากรอก Username และ Password เพื่อเข้าใช้งาน</p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label id="lang-username-label" class="block text-xs font-semibold text-slate-600 mb-1">ชื่อผู้ใช้งาน (Username)</label>
+          <div class="relative">
+            <input type="text" id="login-username" placeholder="admin" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:ring-pink-500 focus:border-pink-500 font-medium">
+            <i class="fa-solid fa-user absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+          </div>
+        </div>
+
+        <div>
+          <label id="lang-password-label" class="block text-xs font-semibold text-slate-600 mb-1">รหัสผ่าน (Password)</label>
+          <div class="relative">
+            <input type="password" id="login-password" placeholder="••••••••" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:ring-pink-500 focus:border-pink-500 font-medium">
+            <i class="fa-solid fa-lock absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+          </div>
+        </div>
+
+        <button onclick="handleLogin()" class="w-full bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white font-medium py-3 rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i> <span id="lang-login-btn">เข้าสู่ระบบ</span>
+        </button>
+      </div>
+
+      <div class="flex justify-center pt-2">
+        <button onclick="toggleLanguage()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-full font-semibold transition-all">
+          <i class="fa-solid fa-globe mr-1"></i> <span id="lang-switch-login">TH / 中文</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal แสดงประวัติวันที่ส่งของ USER -->
+  <div id="history-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-lg w-full p-6 space-y-5">
+      <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-3">
+          <img id="hist-modal-avatar" src="" class="w-12 h-12 rounded-full object-cover border-2 border-pink-500 shadow-sm" />
+          <div>
+            <h3 id="hist-modal-id" class="font-bold text-slate-800 text-base">@User</h3>
+            <p id="hist-modal-name" class="text-xs text-slate-500">ชื่อผู้ใช้</p>
+          </div>
+        </div>
+        <button onclick="closeHistoryModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="bg-pink-50/70 border border-pink-200 p-3.5 rounded-2xl flex items-center justify-between">
+        <span class="text-xs font-semibold text-pink-700"><i class="fa-solid fa-calendar-check mr-1.5"></i> จำนวนวันที่ส่งข้อมูลทั้งหมด:</span>
+        <span id="hist-modal-count" class="bg-pink-600 text-white font-bold text-xs px-3 py-1 rounded-full">0 วัน</span>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-bold text-slate-700 uppercase mb-2">ประวัติวันที่ส่งข้อมูลเข้ามา (วันไหนบ้าง):</h4>
+        <div id="hist-modal-dates-list" class="max-h-60 overflow-y-auto space-y-1.5 pr-1"></div>
+      </div>
+
+      <div class="text-right pt-2 border-t border-slate-100">
+        <button onclick="closeHistoryModal()" class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded-xl transition-all">
+          ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header Bar -->
+  <header class="bg-gradient-to-r from-pink-600 via-rose-500 to-red-500 text-white shadow-lg sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="bg-white text-pink-600 p-2.5 rounded-xl shadow-md">
+          <i class="fa-brands fa-tiktok text-2xl"></i>
+        </div>
+        <div>
+          <h1 id="lang-main-title" class="text-xl font-bold leading-tight">ระบบคัดกรอง User & โปรไฟล์ VJ ตามทีม</h1>
+          <p id="lang-sub-title" class="text-xs text-pink-100">ACE Content TikTok Management System</p>
+        </div>
+        <!-- แถบแจ้งเตือนรอบเวลาตัดรอบ 08:00 น. ด้านบน Header -->
+        <div class="bg-amber-400 text-slate-500 px-4 py-1.5 text-xs font-bold text-center flex items-center justify-center gap-2 shadow-inner">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>แจ้งเตือนรอบเวลาอัปเดตระบบ: ตัดรอบวันทำการประจำวัน ณ เวลา <strong>08:00 น.</strong> (08:00 - 08:00 น. ของวันถัดไป)</span>
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-3">
+        <button onclick="toggleLanguage()" class="bg-white/20 hover:bg-white/30 text-white text-xs px-3 py-2 rounded-xl font-medium transition-all backdrop-blur-sm border border-white/20">
+          <i class="fa-solid fa-globe mr-1"></i> <span id="lang-btn-label">TH / 中文</span>
+        </button>
+
+        <div id="user-badge" class="hidden bg-white/10 px-3 py-1.5 rounded-xl border border-white/20 flex items-center gap-2 text-xs">
+          <i class="fa-solid fa-circle-user text-pink-200"></i>
+          <span id="current-user-display" class="font-semibold">Admin</span>
+        </div>
+
+        <button id="logout-btn" onclick="handleLogout()" class="hidden bg-white text-pink-600 hover:bg-pink-50 text-xs px-3.5 py-2 rounded-xl font-bold shadow-sm transition-all">
+          <i class="fa-solid fa-right-from-bracket mr-1"></i> <span id="lang-logout-btn">ออกจากระบบ</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 py-6">
+
+    <!-- Nav Tabs -->
+    <div class="flex bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 mb-6 max-w-2xl overflow-x-auto">
+      <button id="tab-filter-btn" onclick="switchTab('filter')" class="flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all bg-pink-600 text-white shadow-sm whitespace-nowrap px-3">
+        <i class="fa-solid fa-filter mr-1"></i> <span id="lang-tab-filter">คัดกรอง ทีม & VJ</span>
+      </button>
+      <button id="tab-summary-btn" onclick="switchTab('summary')" class="flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all text-slate-600 hover:bg-slate-50 whitespace-nowrap px-3">
+        <i class="fa-solid fa-chart-pie mr-1"></i> <span id="lang-tab-summary">สรุปสถิติ & กราฟ</span>
+      </button>
+      <button id="tab-import-btn" onclick="switchTab('import')" class="flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all text-slate-600 hover:bg-slate-50 whitespace-nowrap px-3">
+        <i class="fa-solid fa-file-excel mr-1"></i> <span id="lang-tab-import">อัปโหลดไฟล์ Excel / Bulk</span>
+      </button>
+      <button id="tab-logs-btn" onclick="switchTab('logs')" class="flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all text-slate-600 hover:bg-slate-50 whitespace-nowrap px-3">
+        <i class="fa-solid fa-list-check mr-1"></i> <span id="lang-tab-logs">ประวัติการใช้งาน (Logs)</span>
+      </button>
+    </div>
+
+    <!-- TAB 1: คัดกรองตามทีม & VJ -->
+    <section id="tab-filter" class="space-y-6">
+      
+      <!-- HIGHLIGHT BANNER -->
+      <div id="top-user-banner" class="bg-gradient-to-r from-amber-500 via-rose-500 to-pink-600 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden border border-amber-200/50">
+        <div class="absolute -right-6 -bottom-6 text-white/10 text-9xl font-black pointer-events-none">#1</div>
+        <div class="flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
+          
+          <div class="flex items-center gap-5">
+            <div class="relative">
+              <img id="banner-user-avatar" src="https://ui-avatars.com/api/?name=TopUser&background=f59e0b&color=fff" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow-2xl" alt="Top User" />
+              <span class="absolute -bottom-2 -right-1 bg-amber-400 text-slate-900 font-extrabold text-xs px-2 py-0.5 rounded-full shadow-md border-2 border-white flex items-center gap-1">
+                <i class="fa-solid fa-crown text-amber-800"></i> TOP 1
+              </span>
+            </div>
+            <div>
+              <div class="inline-flex items-center gap-2 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-semibold text-amber-100 mb-1 border border-white/20">
+                <i class="fa-solid fa-trophy text-amber-300"></i> USER ที่ส่งเยอะที่สุดประจำระบบ
+              </div>
+              <h2 id="banner-user-id" class="text-2xl font-black tracking-tight">@TopUserTikTok</h2>
+              <p id="banner-user-name" class="text-sm font-medium text-pink-100">ชื่อผู้ใช้งาน</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap md:flex-nowrap items-center gap-4 bg-white/15 backdrop-blur-md p-4 rounded-2xl border border-white/20 w-full md:w-auto justify-around">
+            <div class="text-center px-3">
+              <p class="text-[11px] text-pink-200 font-medium uppercase">ส่งสะสมรวม</p>
+              <h3 id="banner-user-days" class="text-2xl font-black text-amber-300">0 วัน</h3>
+            </div>
+            <div class="h-8 w-px bg-white/20 hidden md:block"></div>
+            <div class="text-center px-3">
+              <p class="text-[11px] text-pink-200 font-medium uppercase">ส่งให้ VJ ทั้งหมด</p>
+              <h3 id="banner-user-vjs-count" class="text-2xl font-black text-white">0 คน</h3>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-white/20 flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-pink-100 mr-2"><i class="fa-solid fa-heart text-amber-300"></i> ส่งให้ VJ ท่านใดบ้าง:</span>
+          <div id="banner-vj-tags" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <p id="lang-card-total" class="text-[11px] font-medium text-slate-500 uppercase">User ทั้งหมด</p>
+            <h3 id="stat-total-users" class="text-xl font-bold text-slate-800 mt-1">0</h3>
+          </div>
+          <div class="w-9 h-9 bg-pink-50 text-pink-600 rounded-xl flex items-center justify-center text-base">
+            <i class="fa-solid fa-users"></i>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-emerald-200 bg-emerald-50/30 flex items-center justify-between">
+          <div>
+            <p id="lang-card-today" class="text-[11px] font-semibold text-emerald-700 uppercase">ส่งแล้ววันนี้</p>
+            <h3 id="stat-today-users" class="text-xl font-bold text-emerald-600 mt-1">0</h3>
+          </div>
+          <div class="w-9 h-9 bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center text-base">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <p id="lang-card-team" class="text-[11px] font-medium text-slate-500 uppercase">ทีมที่เลือก</p>
+            <h3 id="stat-selected-team" class="text-base font-bold text-indigo-600 mt-1 truncate">ทั้งหมด</h3>
+          </div>
+          <div class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-base">
+            <i class="fa-solid fa-people-group"></i>
+          </div>
+        </div>
+        
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <p id="lang-card-vj" class="text-[11px] font-medium text-slate-500 uppercase">VJ ที่เลือก</p>
+            <h3 id="stat-selected-vj" class="text-base font-bold text-purple-600 mt-1 truncate">ทั้งหมด</h3>
+          </div>
+          <div class="w-9 h-9 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center text-base">
+            <i class="fa-solid fa-headset"></i>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <p id="lang-card-filtered" class="text-[11px] font-medium text-slate-500 uppercase">แสดงผลสุทธิ</p>
+            <h3 id="stat-filtered-users" class="text-xl font-bold text-slate-700 mt-1">0</h3>
+          </div>
+          <div class="w-9 h-9 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center text-base">
+            <i class="fa-solid fa-filter"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Filter Bar -->
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <div>
+          <label id="lang-filter-team-label" class="block text-xs font-semibold text-slate-600 mb-1">1. ทีม (Team):</label>
+          <select id="team-filter-select" onchange="onTeamFilterChange()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-xl focus:ring-pink-500 focus:border-pink-500 p-2.5 font-medium">
+            <option value="">-- แสดงทุกทีม --</option>
+          </select>
+        </div>
+
+        <div>
+          <label id="lang-filter-vj-label" class="block text-xs font-semibold text-slate-600 mb-1">2. VJ (VJ Name):</label>
+          <select id="vj-filter-select" onchange="applyFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-xl focus:ring-pink-500 focus:border-pink-500 p-2.5 font-medium">
+            <option value="">-- แสดง VJ ทั้งหมด --</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">3. สถานะอัปเดตวันนี้:</label>
+          <select id="status-filter-select" onchange="applyFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-xl focus:ring-pink-500 focus:border-pink-500 p-2.5 font-medium">
+            <option value="">-- สถานะทั้งหมด --</option>
+            <option value="today">ส่งแล้ววันนี้</option>
+            <option value="none">ไม่มีการอัปเดตวันนี้</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">4. ความบ่อย (จำนวนวันส่ง):</label>
+          <select id="min-days-filter-select" onchange="applyFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-xl focus:ring-pink-500 focus:border-pink-500 p-2.5 font-medium">
+            <option value="0">-- ทุกจำนวนวัน --</option>
+            <option value="3">ส่งตั้งแต่ 3 วันขึ้นไป</option>
+            <option value="5">ส่งตั้งแต่ 5 วันขึ้นไป</option>
+            <option value="10">ส่งตั้งแต่ 10 วันขึ้นไป</option>
+          </select>
+        </div>
+
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <input type="text" id="search-input" onkeyup="applyFilters()" placeholder="ค้นหา ID TikTok / ชื่อ..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-xl pl-8 pr-2 py-2.5 focus:ring-pink-500 focus:border-pink-500">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+          </div>
+          <button onclick="loadInitialData(true)" class="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded-xl transition-all" title="รีเฟรชข้อมูล">
+            <i class="fa-solid fa-rotate"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Data Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left text-slate-600">
+            <thead class="text-xs text-slate-700 uppercase bg-slate-50/80 border-b border-slate-200">
+              <tr>
+                <th id="lang-col-tiktokid" class="px-4 py-3.5">ID TikTok / รูปโปรไฟล์ USER</th>
+                <th id="lang-col-username" class="px-4 py-3.5">ชื่อ User</th>
+                <th id="lang-col-days" class="px-4 py-3.5 text-center">ประวัติการส่ง (รวมวัน)</th>
+                <th class="px-4 py-3.5 text-right font-bold text-amber-600">เหรียญวันนี้</th>
+                <th class="px-4 py-3.5 text-right font-bold text-indigo-600">เหรียญเดือนนี้</th>
+                <th id="lang-col-status" class="px-4 py-3.5 text-center">สถานะวันนี้</th>
+                <th id="lang-col-url" class="px-4 py-3.5">ลิงก์ TikTok</th>
+                <th id="lang-col-team" class="px-4 py-3.5">ทีม (Team)</th>
+                <th id="lang-col-vj" class="px-4 py-3.5">VJ ที่ดูแล</th>
+                <th id="lang-col-updated" class="px-4 py-3.5">อัปเดตล่าสุด / ผู้บันทึก</th>
+                <th id="lang-col-action" class="px-4 py-3.5 text-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="user-table-body" class="divide-y divide-slate-100">
+              <tr>
+                <td colspan="11" class="text-center py-8 text-slate-400">
+                  <i class="fa-solid fa-spinner fa-spin text-2xl text-pink-500 mb-2"></i>
+                  <p id="lang-loading">กำลังโหลดข้อมูล...</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: สรุปสถิติ & กราฟวิเคราะห์ -->
+    <section id="tab-summary" class="hidden space-y-6">
+      
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-gradient-to-br from-pink-50 to-rose-50 p-5 rounded-2xl border border-pink-200 flex items-center gap-4 shadow-sm">
+          <img id="stat-top-user-avatar" src="https://ui-avatars.com/api/?name=User&background=f43f5e&color=fff" class="w-14 h-14 rounded-full object-cover border-2 border-pink-500 shadow-md flex-shrink-0" alt="Top User" />
+          <div class="overflow-hidden">
+            <p id="lang-card-top-user" class="text-[11px] font-bold text-pink-700 uppercase tracking-wide">USER ที่ส่งบ่อยที่สุด 🏆</p>
+            <h3 id="stat-top-user-name" class="text-base font-extrabold text-slate-800 truncate mt-0.5">-</h3>
+            <div class="flex items-center gap-2 mt-1">
+              <span id="stat-top-user-sub" class="text-xs text-slate-500 truncate">-</span>
+              <span id="stat-top-user-count" class="bg-pink-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-full shadow-xs">0 วัน</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-indigo-50 to-blue-50 p-5 rounded-2xl border border-indigo-200 flex items-center gap-4 shadow-sm">
+          <img id="stat-top-vjuser-avatar" src="https://ui-avatars.com/api/?name=VJUser&background=6366f1&color=fff" class="w-14 h-14 rounded-full object-cover border-2 border-indigo-500 shadow-md flex-shrink-0" alt="Top VJ User" />
+          <div class="overflow-hidden">
+            <p id="lang-card-top-vjuser" class="text-[11px] font-bold text-indigo-700 uppercase tracking-wide">USER ที่ส่งให้ VJ มากคนที่สุด 🎯</p>
+            <h3 id="stat-top-vjuser-name" class="text-base font-extrabold text-slate-800 truncate mt-0.5">-</h3>
+            <div class="flex items-center gap-2 mt-1">
+              <span id="stat-top-vjuser-sub" class="text-xs text-slate-500 truncate">-</span>
+              <span id="stat-top-vjuser-count" class="bg-indigo-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-full shadow-xs">ส่งให้ 0 VJs</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <p id="lang-card-unique-users" class="text-[11px] font-medium text-slate-500 uppercase">USER ทั้งหมด (ไม่ซ้ำ)</p>
+            <h3 id="stat-unique-users" class="text-2xl font-bold text-slate-800 mt-1">0</h3>
+          </div>
+          <div class="w-11 h-11 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center text-xl">
+            <i class="fa-solid fa-users-line"></i>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <p id="lang-card-top-vj" class="text-[11px] font-medium text-slate-500 uppercase">VJ ที่ได้รับ USER มากที่สุด</p>
+            <h3 id="stat-top-vj-name" class="text-base font-bold text-purple-600 mt-1 truncate">-</h3>
+            <p id="stat-top-vj-count" class="text-xs text-slate-400 mt-0.5">0 Users</p>
+          </div>
+          <div class="w-11 h-11 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center text-xl">
+            <i class="fa-solid fa-crown"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Dashboard -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-chart-column text-pink-600"></i> 10 อันดับ USER ที่ส่งข้อมูลบ่อยที่สุด (จำนวนวัน)
+          </h3>
+          <div class="h-64 relative">
+            <canvas id="topUserChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-chart-pie text-indigo-600"></i> สัดส่วน USER แยกตามทีม VJ
+          </h3>
+          <div class="h-64 relative flex items-center justify-center">
+            <canvas id="teamDoughnutChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls for Summary Leaderboard -->
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+          <h2 id="lang-summary-header" class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-ranking-star text-pink-600"></i> สรุปอันดับ USER ที่ส่งข้อมูลมากที่สุด & ประวัติวันที่ส่ง
+          </h2>
+          <p id="lang-summary-sub" class="text-xs text-slate-500 mt-0.5">วิเคราะห์ USER ที่มีการส่งข้อมูลให้ VJ บ่อยที่สุด พร้อมบันทึกว่าส่งมาแล้วกี่วัน วันไหนบ้าง</p>
+        </div>
+
+        <div class="relative w-full md:w-80">
+          <input type="text" id="summary-search-input" onkeyup="renderSummaryTab()" placeholder="ค้นหา ID TikTok / VJ..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-xl pl-8 pr-3 py-2 focus:ring-pink-500 focus:border-pink-500">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+        </div>
+      </div>
+
+      <!-- Summary Leaderboard Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left text-slate-600">
+            <thead class="text-xs text-slate-700 uppercase bg-slate-50 border-b border-slate-200">
+              <tr>
+                <th id="lang-col-rank" class="px-5 py-4 text-center">อันดับ</th>
+                <th id="lang-col-user-summary" class="px-5 py-4">USER / โปรไฟล์</th>
+                <th id="lang-col-vj-count" class="px-5 py-4 text-center">จำนวนวันส่งสะสม</th>
+                <th id="lang-col-vj-list" class="px-5 py-4">รายชื่อ VJ ที่ได้รับข้อมูล</th>
+                <th id="lang-col-teams" class="px-5 py-4">ทีมทั้งหมด</th>
+                <th id="lang-col-status-summary" class="px-5 py-4 text-center">ประวัติวันที่ส่ง</th>
+              </tr>
+            </thead>
+            <tbody id="summary-table-body" class="divide-y divide-slate-100">
+              <tr>
+                <td colspan="6" class="text-center py-8 text-slate-400">
+                  <i class="fa-solid fa-spinner fa-spin text-2xl text-pink-500 mb-2"></i>
+                  <p>กำลังคำนวณข้อมูลสถิติ...</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- TAB 3: อัปโหลดไฟล์ Excel / Bulk Upload -->
+    <section id="tab-import" class="hidden space-y-6">
+      
+      <!-- Excel Multi-File Upload Section -->
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 max-w-5xl mx-auto space-y-6">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-file-excel text-emerald-600"></i> อัปโหลดไฟล์ Excel หลายๆ ไฟล์พร้อมกัน (.xlsx / .xls)
+          </h2>
+          <p class="text-xs text-slate-500 mt-1">
+            รองรับการเลือกลากวางหลายไฟล์พร้อมกัน ระบบจะดึงข้อมูลจากชีต <span class="font-bold text-pink-600">主播1 Cast1, 主播2 Cast2...</span> <strong class="text-indigo-600">ดึงชื่อทีมให้อัตโนมัติตาม VJ เป็นหลัก</strong> และคำนวณเหรียญวันนี้/เดือนนี้ก่อนนำเข้า
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ผู้บันทึกข้อมูล (Uploaded By):</label>
+            <select id="excel-uploader-select" class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs font-semibold text-pink-600 focus:ring-pink-500 focus:border-pink-500">
+              <option value="">-- เลือกผู้บันทึก --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่บันทึกของข้อมูล (Upload Date):</label>
+            <input type="date" id="excel-date-select" class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs font-medium text-slate-800 focus:ring-pink-500 focus:border-pink-500">
+          </div>
+        </div>
+
+        <!-- Excel Drop Zone -->
+        <div class="border-2 border-dashed border-emerald-300 bg-emerald-50/40 rounded-2xl p-8 text-center hover:bg-emerald-50 transition-all cursor-pointer relative" onclick="document.getElementById('excel-file-input').click()">
+          <input type="file" id="excel-file-input" multiple accept=".xlsx, .xls" class="hidden" onchange="handleExcelFilesSelect(event)">
+          <div class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3 shadow-xs">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <h3 class="text-sm font-bold text-slate-800">คลิกที่นี่เพื่อเลือกไฟล์ Excel หรือลากวางไฟล์ใส่ที่นี่</h3>
+          <p class="text-xs text-slate-500 mt-1">สามารถเลือกรวมกันได้ครั้งละหลายๆ ไฟล์ (.xlsx)</p>
+        </div>
+
+        <div id="excel-file-list-preview" class="hidden space-y-2">
+          <h4 class="text-xs font-bold text-slate-700">ไฟล์ที่เลือก:</h4>
+          <div id="excel-files-container" class="space-y-1 max-h-32 overflow-y-auto"></div>
+        </div>
+
+        <!-- Preview Data Section -->
+        <div id="preview-data-section" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-eye text-pink-600"></i> ตารางแสดงตัวอย่างข้อมูลก่อนนำเข้า (Data Preview)
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">พบข้อมูลทั้งหมด <span id="preview-total-count" class="font-bold text-pink-600">0</span> รายการ</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="clearExcelPreview()" class="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-xl transition-all">
+                <i class="fa-solid fa-xmark mr-1"></i> ยกเลิก
+              </button>
+              <button onclick="confirmSubmitExcelUpload()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5">
+                <i class="fa-solid fa-check"></i> ยืนยันนำเข้าข้อมูล
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span class="bg-white border border-slate-200 px-3 py-1 rounded-lg text-slate-700">
+              <i class="fa-solid fa-headset text-purple-500 mr-1.5"></i> VJ ตรวจพบ: <strong id="preview-vj-list" class="text-purple-700">-</strong>
+            </span>
+          </div>
+
+          <!-- Preview Table -->
+          <div class="max-h-64 overflow-y-auto border border-slate-200 rounded-xl bg-white shadow-2xs">
+            <table class="w-full text-xs text-left text-slate-600">
+              <thead class="bg-slate-100 text-slate-700 uppercase font-bold sticky top-0 border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5">#</th>
+                  <th class="px-4 py-2.5">ID TikTok</th>
+                  <th class="px-4 py-2.5">ชื่อ User</th>
+                  <th class="px-4 py-2.5">VJ (ปรับชื่อแล้ว)</th>
+                  <th class="px-4 py-2.5">ทีม (ดึงให้อัตโนมัติ)</th>
+                  <th class="px-4 py-2.5 text-right font-bold text-amber-600">เหรียญวันนี้</th>
+                  <th class="px-4 py-2.5 text-right font-bold text-indigo-600">เหรียญเดือนนี้</th>
+                </tr>
+              </thead>
+              <tbody id="preview-table-body" class="divide-y divide-slate-100 font-medium"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="excel-upload-status" class="hidden p-4 rounded-xl text-sm font-medium"></div>
+      </div>
+
+      <!-- Bulk Text Import Section -->
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 max-w-4xl mx-auto space-y-6">
+        <div>
+          <h2 id="lang-bulk-header" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-bolt text-pink-600"></i> อัปโหลดข้อมูลแบบวางข้อความ / ลิงก์ (Bulk Text)
+          </h2>
+          <p id="lang-bulk-sub" class="text-xs text-slate-500 mt-1">
+            วางข้อมูล ลิงก์ TikTok / รายชื่อประจำวัน ลงในช่องด้านล่าง ระบบจะสกัด ID TikTok ให้อัตโนมัติ
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label id="lang-bulk-uploader-label" class="block text-xs font-semibold text-slate-700 mb-1">ผู้บันทึกข้อมูล (Uploaded By):</label>
+            <select id="bulk-uploader-select" class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs font-semibold text-pink-600 focus:ring-pink-500 focus:border-pink-500">
+              <option value="">-- เลือกผู้บันทึก --</option>
+            </select>
+          </div>
+          <div>
+            <label id="lang-bulk-date-label" class="block text-xs font-semibold text-slate-700 mb-1">วันที่อัปโหลด (ย้อนหลัง / ปัจจุบัน):</label>
+            <input type="date" id="bulk-date-select" class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs font-medium text-slate-800 focus:ring-pink-500 focus:border-pink-500">
+          </div>
+          <div>
+            <label id="lang-bulk-team-label" class="block text-xs font-semibold text-slate-700 mb-1">เลือก ทีม ตั้งต้น (ถ้ามี):</label>
+            <select id="bulk-team-select" onchange="onBulkTeamChange()" class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs font-medium">
+              <option value="">-- ไม่ระบุทีมตั้งต้น --</option>
+            </select>
+          </div>
+          <div>
+            <label id="lang-bulk-vj-label" class="block text-xs font-semibold text-slate-700 mb-1">เลือก VJ ตั้งต้น (ถ้ามี):</label>
+            <select id="bulk-vj-select" class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs font-medium">
+              <option value="">-- ไม่ระบุ VJ ตั้งต้น --</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <label id="lang-bulk-input-label" class="block text-xs font-semibold text-slate-700">วางข้อความ / ลิงก์ TikTok (ได้หลายๆ บรรทัดพร้อมกัน):</label>
+          <textarea id="bulk-input" rows="6" placeholder="วางลิงก์หรือข้อความ เช่น:&#10;https://www.tiktok.com/@officialchyenn&#10;https://www.tiktok.com/@daenleth_c" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-xs font-mono focus:ring-pink-500 focus:border-pink-500"></textarea>
+        </div>
+
+        <button onclick="submitBulkUpload()" class="w-full bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white font-medium py-3 rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-2">
+          <i class="fa-solid fa-cloud-arrow-up text-base"></i> <span id="lang-bulk-submit-btn">อัปโหลดและประมวลผลทั้งหมดทีเดียว</span>
+        </button>
+
+        <div id="import-status" class="hidden p-4 rounded-xl text-sm font-medium"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ประวัติการใช้งาน (Log Data) -->
+    <section id="tab-logs" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 id="lang-log-header" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-list-check text-pink-600"></i> ประวัติการใช้งานระบบ (Log Data)
+            </h2>
+            <p id="lang-log-sub" class="text-xs text-slate-500 mt-0.5">บันทึกกิจกรรมย้อนหลังทั้งหมด พร้อมข้อมูล IP และ อุปกรณ์</p>
+          </div>
+          <button onclick="loadLogData()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded-xl transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-rotate"></i> <span id="lang-log-refresh">รีเฟรชประวัติ</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+          <table class="w-full text-xs text-left text-slate-600">
+            <thead class="text-slate-700 uppercase bg-slate-50 border-b border-slate-200">
+              <tr>
+                <th id="lang-log-col-time" class="px-4 py-3">วัน-เวลา</th>
+                <th id="lang-log-col-role" class="px-4 py-3">Role</th>
+                <th id="lang-log-col-user" class="px-4 py-3">ผู้ใช้งาน</th>
+                <th id="lang-log-col-action" class="px-4 py-3">เหตุการณ์ (Action)</th>
+                <th id="lang-log-col-details" class="px-4 py-3">รายละเอียด (Details)</th>
+                <th id="lang-log-col-ip" class="px-4 py-3">IP Address</th>
+                <th id="lang-log-col-device" class="px-4 py-3">อุปกรณ์ (Device)</th>
+                <th id="lang-log-col-status" class="px-4 py-3 text-center">สถานะ</th>
+              </tr>
+            </thead>
+            <tbody id="log-table-body" class="divide-y divide-slate-100">
+              <tr>
+                <td colspan="8" class="text-center py-8 text-slate-400">
+                  <i class="fa-solid fa-spinner fa-spin text-xl text-pink-500 mb-1"></i>
+                  <p>กำลังโหลดประวัติ...</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    var currentLang = localStorage.getItem('app_lang') || 'th';
+    var currentUser = JSON.parse(localStorage.getItem('app_user') || 'null');
+    var cachedClientInfo = { ip: 'กำลังตรวจหา IP...', device: getDeviceName() };
+    var allUsers = [];
+    var teamsList = [];
+    var vjList = [];
+    var uploaderList = [];
+    var currentDataVersion = '0';
+    var autoRefreshTimer = null;
+    var isFetchingData = false;
+    var selectedExcelFiles = [];
+    var parsedPreviewItems = [];
+    window.userMap = {};
+
+    var DEFAULT_VJ_CLIENT_MAP = {
+      'yichen': 'A - ACE',
+      'jin': 'B - ACE',
+      'hunter': 'Z-ACE',
+      'liyang': 'ACE-108'
+    };
+
+    var topUserChartInstance = null;
+    var teamDoughnutChartInstance = null;
+    var modalConfirmCallback = null;
+
+    var i18n = {
+      th: {
+        loginTitle: "เข้าสู่ระบบ (System Login)",
+        loginSubtitle: "กรุณากรอก Username และ Password เพื่อเข้าใช้งาน",
+        usernameLabel: "ชื่อผู้ใช้งาน (Username)",
+        passwordLabel: "รหัสผ่าน (Password)",
+        loginBtn: "เข้าสู่ระบบ",
+        logoutBtn: "ออกจากระบบ",
+        mainTitle: "ระบบคัดกรอง User & โปรไฟล์ VJ ตามทีม",
+        subTitle: "ACE Content TikTok Management System",
+        tabFilter: "คัดกรอง ทีม & VJ",
+        tabSummary: "สรุปสถิติ & กราฟ",
+        tabImport: "อัปโหลดไฟล์ Excel / Bulk",
+        tabLogs: "ประวัติการใช้งาน (Logs)",
+        cardTotal: "User ทั้งหมด",
+        cardToday: "ส่งแล้ววันนี้",
+        cardTeam: "ทีมที่เลือก",
+        cardVj: "VJ ที่เลือก",
+        cardFiltered: "แสดงผลสุทธิ",
+        filterTeamLabel: "1. ทีม (Team):",
+        filterVjLabel: "2. VJ (VJ Name):",
+        searchPlaceholder: "ค้นหา ID TikTok / ชื่อ...",
+        colTiktokId: "ID TikTok / รูปโปรไฟล์ USER",
+        colUserName: "ชื่อ User",
+        colDays: "ประวัติการส่ง (รวมวัน)",
+        colStatus: "สถานะวันนี้",
+        colUrl: "ลิงก์ TikTok",
+        colTeam: "ทีม (Team)",
+        colVj: "VJ ที่ดูแล",
+        colUpdated: "อัปเดตล่าสุด / ผู้บันทึก",
+        colAction: "จัดการ",
+        loading: "กำลังโหลดข้อมูล...",
+        noData: "ไม่พบข้อมูล User ที่ตรงกับเงื่อนไข",
+        allTeams: "-- แสดงทุกทีม --",
+        allVjs: "-- แสดง VJ ทั้งหมด --",
+        noDefaultTeam: "-- ไม่ระบุทีมตั้งต้น --",
+        noDefaultVj: "-- ไม่ระบุ VJ ตั้งต้น --",
+        bulkHeader: "อัปโหลดข้อมูลแบบวางข้อความ / ลิงก์ (Bulk Text)",
+        bulkSub: "วางข้อมูล ลิงก์ TikTok / รายชื่อประจำวัน ลงในช่องด้านล่าง ระบบจะสกัด ID TikTok ให้อัตโนมัติ",
+        bulkUploaderLabel: "ผู้บันทึกข้อมูล (Uploaded By):",
+        bulkDateLabel: "วันที่อัปโหลด (ย้อนหลัง / ปัจจุบัน):",
+        bulkTeamLabel: "เลือก ทีม ตั้งต้น (ถ้ามี):",
+        bulkVjLabel: "เลือก VJ ตั้งต้น (ถ้ามี):",
+        bulkInputLabel: "วางข้อความ / ลิงก์ TikTok (ได้หลายๆ บรรทัดพร้อมกัน):",
+        bulkSubmitBtn: "อัปโหลดและประมวลผลทั้งหมดทีเดียว",
+        logHeader: "ประวัติการใช้งานระบบ (Log Data)",
+        logSub: "บันทึกกิจกรรมย้อนหลังทั้งหมด พร้อมข้อมูล IP และ อุปกรณ์",
+        logRefresh: "รีเฟรชประวัติ",
+        logColTime: "วัน-เวลา",
+        logColRole: "Role",
+        logColUser: "ผู้ใช้งาน",
+        logColAction: "เหตุการณ์ (Action)",
+        logColDetails: "รายละเอียด (Details)",
+        logColIp: "IP Address",
+        logColDevice: "อุปกรณ์ (Device)",
+        logColStatus: "สถานะ",
+        viewProfile: "ดูโปรไฟล์ TikTok",
+        statusUpdatedToday: "ส่งแล้ววันนี้",
+        statusNoUpdateToday: "ไม่มีการอัปเดต",
+        deleteConfirm: "คุณต้องการลบข้อมูล User @"
+      },
+      zh: {
+        loginTitle: "系统登录 (System Login)",
+        loginSubtitle: "请输入用户名和密码以登录系统",
+        usernameLabel: "用户名 (Username)",
+        passwordLabel: "密码 (Password)",
+        loginBtn: "登录",
+        logoutBtn: "退出登录",
+        mainTitle: "User 筛选与 VJ 主页链接系统",
+        subTitle: "ACE Content TikTok 管理系统",
+        tabFilter: "筛选 团队与 VJ",
+        tabSummary: "统计与图表",
+        tabImport: "Excel 批量上传",
+        tabLogs: "日志记录 (Logs)",
+        cardTotal: "User 总数",
+        cardToday: "今日已发送",
+        cardTeam: "已选团队",
+        cardVj: "已选 VJ",
+        cardFiltered: "筛选结果",
+        filterTeamLabel: "1. 团队 (Team):",
+        filterVjLabel: "2. VJ (VJ Name):",
+        searchPlaceholder: "搜索 TikTok ID / 姓名...",
+        colTiktokId: "TikTok ID / 头像",
+        colUserName: "User 姓名",
+        colDays: "发送天数记录",
+        colStatus: "今日状态",
+        colUrl: "TikTok 主页链接",
+        colTeam: "团队 (Team)",
+        colVj: "负责 VJ",
+        colUpdated: "更新时间 / 记录人",
+        colAction: "操作",
+        loading: "数据加载中...",
+        noData: "未找到符合条件的 User 数据",
+        allTeams: "-- 显示所有团队 --",
+        allVjs: "-- 显示所有 VJ --",
+        noDefaultTeam: "-- 未指定默认团队 --",
+        noDefaultVj: "-- 未指定默认 VJ --",
+        bulkHeader: "文本一键批量上传 (Bulk Upload)",
+        bulkSub: "在下方粘贴 TikTok 链接或每日名单，系统将自动提取 TikTok ID 并记录发送日期",
+        bulkUploaderLabel: "记录人 (Uploaded By):",
+        bulkDateLabel: "选择上传日期 (补交 / 今日):",
+        bulkTeamLabel: "选择默认团队 (可选):",
+        bulkVjLabel: "选择默认 VJ (可选):",
+        bulkInputLabel: "粘贴文本 / TikTok 链接 (支持多行同时粘贴):",
+        bulkSubmitBtn: "一键上传并处理所有数据",
+        logHeader: "系统日志记录 (Log Data)",
+        logSub: "记录所有操作历史、IP 地址及设备信息",
+        logRefresh: "刷新日志",
+        logColTime: "时间",
+        logColRole: "角色",
+        logColUser: "操作用户",
+        logColAction: "操作事件",
+        logColDetails: "详细信息",
+        logColIp: "IP 地址",
+        logColDevice: "设备信息",
+        logColStatus: "状态",
+        viewProfile: "查看 TikTok 主页",
+        statusUpdatedToday: "今日已发送",
+        statusNoUpdateToday: "今日未更新",
+        deleteConfirm: "您确定要删除 User @"
+      }
+    };
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    window.onload = function() {
+      setDefaultDates();
+      fetchClientIp();
+      applyLanguageUI();
+      setupTableEventDelegation();
+      checkAuthStatus();
+      initSmartAutoRefresh();
+    };
+
+    function setDefaultDates() {
+      var today = new Date();
+      var yyyy = today.getFullYear();
+      var mm = String(today.getMonth() + 1).padStart(2, '0');
+      var dd = String(today.getDate()).padStart(2, '0');
+      var formatted = yyyy + '-' + mm + '-' + dd;
+      
+      var bulkDate = document.getElementById('bulk-date-select');
+      var excelDate = document.getElementById('excel-date-select');
+      if (bulkDate) bulkDate.value = formatted;
+      if (excelDate) excelDate.value = formatted;
+    }
+
+    function cleanDateDisplay(str) {
+      if (!str) return '';
+      var match = str.toString().match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+      return match ? match[0] : str;
+    }
+
+    function showStatusModal(type, title, message, onConfirm) {
+      var modal = document.getElementById('status-modal');
+      var iconBg = document.getElementById('status-modal-icon-bg');
+      var icon = document.getElementById('status-modal-icon');
+      var titleEl = document.getElementById('status-modal-title');
+      var msgEl = document.getElementById('status-modal-message');
+      var actions = document.getElementById('status-modal-actions');
+
+      titleEl.innerText = title || 'แจ้งเตือนสถานะ';
+      msgEl.innerText = message || '';
+
+      iconBg.className = 'w-16 h-16 rounded-2xl flex items-center justify-center text-3xl mx-auto shadow-md ';
+
+      if (type === 'success') {
+        iconBg.className += 'bg-emerald-100 text-emerald-600';
+        icon.className = 'fa-solid fa-circle-check';
+      } else if (type === 'error') {
+        iconBg.className += 'bg-rose-100 text-rose-600';
+        icon.className = 'fa-solid fa-circle-xmark';
+      } else if (type === 'warning') {
+        iconBg.className += 'bg-amber-100 text-amber-600';
+        icon.className = 'fa-solid fa-triangle-exclamation';
+      } else if (type === 'confirm') {
+        iconBg.className += 'bg-amber-100 text-amber-600';
+        icon.className = 'fa-solid fa-circle-question';
+      } else {
+        iconBg.className += 'bg-indigo-100 text-indigo-600';
+        icon.className = 'fa-solid fa-circle-info';
+      }
+
+      modalConfirmCallback = onConfirm || null;
+
+      if (type === 'confirm') {
+        actions.innerHTML = 
+          '<button onclick="closeStatusModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2.5 rounded-xl transition-all">ยกเลิก / 取消</button>' +
+          '<button onclick="executeModalConfirm()" class="flex-1 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white text-xs font-semibold py-2.5 rounded-xl transition-all shadow-sm">ยืนยัน / 确认</button>';
+      } else {
+        actions.innerHTML = 
+          '<button onclick="closeStatusModal()" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold py-2.5 rounded-xl transition-all shadow-xs">ตกลง / 确定</button>';
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeStatusModal() {
+      document.getElementById('status-modal').classList.add('hidden');
+      modalConfirmCallback = null;
+    }
+
+    function executeModalConfirm() {
+      var cb = modalConfirmCallback;
+      closeStatusModal();
+      if (typeof cb === 'function') cb();
+    }
+
+    function setupTableEventDelegation() {
+      document.getElementById('user-table-body').addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        var action = btn.getAttribute('data-action');
+        var key = decodeURIComponent(btn.getAttribute('data-key') || '');
+        if (action === 'history') {
+          openHistoryModalByKey(key);
+        } else if (action === 'delete') {
+          handleDeleteUserByKey(key);
+        }
+      });
+
+      document.getElementById('summary-table-body').addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        var action = btn.getAttribute('data-action');
+        var key = decodeURIComponent(btn.getAttribute('data-key') || '');
+        if (action === 'history-summary') {
+          openHistoryModalByKey(key);
+        }
+      });
+    }
+
+    function getDeviceName() {
+      var ua = navigator.userAgent;
+      var os = "Unknown OS";
+      if (ua.indexOf("Win") != -1) os = "Windows";
+      else if (ua.indexOf("Mac") != -1) os = "MacOS";
+      else if (ua.indexOf("Linux") != -1) os = "Linux";
+      else if (ua.indexOf("Android") != -1) os = "Android";
+      else if (ua.indexOf("like Mac") != -1) os = "iOS";
+
+      var browser = "Unknown Browser";
+      if (ua.indexOf("Chrome") != -1) browser = "Chrome";
+      else if (ua.indexOf("Safari") != -1) browser = "Safari";
+      else if (ua.indexOf("Firefox") != -1) browser = "Firefox";
+      else if (ua.indexOf("Edge") != -1) browser = "Edge";
+
+      return browser + " / " + os;
+    }
+
+    function fetchClientIp() {
+      fetch('https://api.ipify.org?format=json')
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.ip) cachedClientInfo.ip = data.ip;
+        })
+        .catch(function() { cachedClientInfo.ip = 'IP Unavailable'; });
+    }
+
+    function checkAuthStatus() {
+      if (currentUser) {
+        document.getElementById('login-modal').classList.add('hidden');
+        document.getElementById('user-badge').classList.remove('hidden');
+        document.getElementById('logout-btn').classList.remove('hidden');
+        document.getElementById('current-user-display').innerText = currentUser.displayName || currentUser.username;
+        loadInitialData(true);
+      } else {
+        document.getElementById('login-modal').classList.remove('hidden');
+        document.getElementById('user-badge').classList.add('hidden');
+        document.getElementById('logout-btn').classList.add('hidden');
+      }
+    }
+
+    function initSmartAutoRefresh() {
+      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+      autoRefreshTimer = setInterval(function() {
+        if (!currentUser || document.hidden || isFetchingData) return;
+        google.script.run.withSuccessHandler(function(res) {
+          if (res && res.version && res.version !== currentDataVersion) {
+            loadInitialData(false);
+          }
+        }).getDataVersion();
+      }, 12000);
+    }
+
+    function toggleLanguage() {
+      currentLang = (currentLang === 'th') ? 'zh' : 'th';
+      localStorage.setItem('app_lang', currentLang);
+      applyLanguageUI();
+      if (allUsers.length > 0) {
+        applyFilters();
+        renderSummaryTab();
+      }
+    }
+
+    function applyLanguageUI() {
+      var t = i18n[currentLang];
+      document.getElementById('lang-login-title').innerText = t.loginTitle;
+      document.getElementById('lang-login-subtitle').innerText = t.loginSubtitle;
+      document.getElementById('lang-username-label').innerText = t.usernameLabel;
+      document.getElementById('lang-password-label').innerText = t.passwordLabel;
+      document.getElementById('lang-login-btn').innerText = t.loginBtn;
+      document.getElementById('lang-logout-btn').innerText = t.logoutBtn;
+      
+      document.getElementById('lang-main-title').innerText = t.mainTitle;
+      document.getElementById('lang-sub-title').innerText = t.subTitle;
+      document.getElementById('lang-tab-filter').innerText = t.tabFilter;
+      document.getElementById('lang-tab-summary').innerText = t.tabSummary;
+      document.getElementById('lang-tab-import').innerText = t.tabImport;
+      document.getElementById('lang-tab-logs').innerText = t.tabLogs;
+      
+      document.getElementById('lang-card-total').innerText = t.cardTotal;
+      document.getElementById('lang-card-today').innerText = t.cardToday;
+      document.getElementById('lang-card-team').innerText = t.cardTeam;
+      document.getElementById('lang-card-vj').innerText = t.cardVj;
+      document.getElementById('lang-card-filtered').innerText = t.cardFiltered;
+      
+      document.getElementById('lang-filter-team-label').innerText = t.filterTeamLabel;
+      document.getElementById('lang-filter-vj-label').innerText = t.filterVjLabel;
+      document.getElementById('search-input').placeholder = t.searchPlaceholder;
+      
+      document.getElementById('lang-col-tiktokid').innerText = t.colTiktokId;
+      document.getElementById('lang-col-username').innerText = t.colUserName;
+      document.getElementById('lang-col-days').innerText = t.colDays;
+      document.getElementById('lang-col-status').innerText = t.colStatus;
+      document.getElementById('lang-col-url').innerText = t.colUrl;
+      document.getElementById('lang-col-team').innerText = t.colTeam;
+      document.getElementById('lang-col-vj').innerText = t.colVj;
+      document.getElementById('lang-col-updated').innerText = t.colUpdated;
+      document.getElementById('lang-col-action').innerText = t.colAction;
+    }
+
+    function handleLogin() {
+      var u = document.getElementById('login-username').value.trim();
+      var p = document.getElementById('login-password').value.trim();
+
+      if (!u || !p) {
+        showStatusModal('warning', 'คำเตือน / 警告', (currentLang === 'th') ? "กรุณากรอก Username และ Password" : "请输入用户名和密码");
+        return;
+      }
+
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          currentUser = res.user;
+          localStorage.setItem('app_user', JSON.stringify(currentUser));
+          checkAuthStatus();
+          showStatusModal('success', 'เข้าสู่ระบบสำเร็จ / 登录成功', 'ยินดีต้อนรับ ' + escapeHtml(currentUser.displayName || currentUser.username));
+        } else {
+          showStatusModal('error', 'เข้าสู่ระบบไม่สำเร็จ / 登录失败', res.message);
+        }
+      }).checkLogin(u, p, cachedClientInfo);
+    }
+
+    function handleLogout() {
+      showStatusModal('confirm', 'ยืนยันการออกจากระบบ / 确认退出', 'คุณต้องการออกจากระบบใช่หรือไม่?', function() {
+        if (currentUser) {
+          google.script.run.logClientEvent(currentUser.role, currentUser.displayName, 'LOGOUT', 'ออกจากระบบ', cachedClientInfo);
+        }
+        localStorage.removeItem('app_user');
+        currentUser = null;
+        checkAuthStatus();
+        showStatusModal('info', 'ออกจากระบบแล้ว / 已退出登录', 'คุณได้ออกจากระบบเรียบร้อยแล้ว');
+      });
+    }
+
+    function switchTab(tab) {
+      var filterTab = document.getElementById('tab-filter');
+      var summaryTab = document.getElementById('tab-summary');
+      var importTab = document.getElementById('tab-import');
+      var logsTab = document.getElementById('tab-logs');
+      
+      var filterBtn = document.getElementById('tab-filter-btn');
+      var summaryBtn = document.getElementById('tab-summary-btn');
+      var importBtn = document.getElementById('tab-import-btn');
+      var logsBtn = document.getElementById('tab-logs-btn');
+
+      var activeClass = "flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all bg-pink-600 text-white shadow-sm whitespace-nowrap px-3";
+      var inactiveClass = "flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all text-slate-600 hover:bg-slate-50 whitespace-nowrap px-3";
+
+      filterTab.classList.add('hidden');
+      summaryTab.classList.add('hidden');
+      importTab.classList.add('hidden');
+      logsTab.classList.add('hidden');
+
+      filterBtn.className = inactiveClass;
+      summaryBtn.className = inactiveClass;
+      importBtn.className = inactiveClass;
+      logsBtn.className = inactiveClass;
+
+      if (tab === 'filter') {
+        filterTab.classList.remove('hidden');
+        filterBtn.className = activeClass;
+      } else if (tab === 'summary') {
+        summaryTab.classList.remove('hidden');
+        summaryBtn.className = activeClass;
+        renderSummaryTab();
+      } else if (tab === 'import') {
+        importTab.classList.remove('hidden');
+        importBtn.className = activeClass;
+      } else if (tab === 'logs') {
+        logsTab.classList.remove('hidden');
+        logsBtn.className = activeClass;
+        loadLogData();
+      }
+    }
+
+    function loadInitialData(showLoading) {
+      if (showLoading) showTableLoading();
+      isFetchingData = true;
+
+      google.script.run.withSuccessHandler(function(res) {
+        teamsList = res.teams || [];
+        vjList = res.vjList || [];
+        uploaderList = res.uploaders || [];
+        populateDropdowns();
+      }).getVjAndTeamData();
+
+      google.script.run.withSuccessHandler(function(res) {
+        isFetchingData = false;
+        allUsers = (res && res.users) ? res.users : [];
+        currentDataVersion = (res && res.dataVersion) ? res.dataVersion : '0';
+
+        window.userMap = {};
+        allUsers.forEach(function(u) {
+          var cleanId = u.tiktokId.replace(/^@/, '').trim().toLowerCase();
+          var cleanVj = (u.vjName || '-').trim().toLowerCase();
+          window.userMap[cleanId + '|' + cleanVj] = u;
+        });
+
+        updateStats();
+        updateTopUserBanner();
+        applyFilters();
+        renderSummaryTab();
+      }).withFailureHandler(function(err) {
+        isFetchingData = false;
+        showStatusModal('error', 'เกิดข้อผิดพลาด / 出错', "ไม่สามารถโหลดข้อมูลได้: " + err.message);
+      }).getUserData();
+    }
+
+    function loadLogData() {
+      var tbody = document.getElementById('log-table-body');
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-slate-400"><i class="fa-solid fa-spinner fa-spin text-xl text-pink-500 mb-1"></i><p>กำลังโหลดประวัติ...</p></td></tr>';
+
+      google.script.run.withSuccessHandler(function(logs) {
+        if (!logs || logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="text-center py-6 text-slate-400">ยังไม่มีประวัติการใช้งาน</td></tr>';
+          return;
+        }
+
+        var html = '';
+        logs.forEach(function(l) {
+          var statusBadge = (l.status === 'SUCCESS') ? 
+            '<span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-semibold text-[10px]">SUCCESS</span>' : 
+            '<span class="bg-red-50 text-red-700 px-2 py-0.5 rounded font-semibold text-[10px]">FAILED</span>';
+
+          html += '<tr class="hover:bg-slate-50">' +
+            '<td class="px-4 py-2.5 font-mono text-[11px] text-slate-500">' + escapeHtml(l.timestamp) + '</td>' +
+            '<td class="px-4 py-2.5"><span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold">' + escapeHtml(l.role) + '</span></td>' +
+            '<td class="px-4 py-2.5 font-medium text-slate-800">' + escapeHtml(l.stageName) + '</td>' +
+            '<td class="px-4 py-2.5 font-semibold text-pink-600">' + escapeHtml(l.action) + '</td>' +
+            '<td class="px-4 py-2.5 text-slate-600 max-w-xs truncate" title="' + escapeHtml(l.details) + '">' + escapeHtml(l.details) + '</td>' +
+            '<td class="px-4 py-2.5 font-mono text-slate-500 text-[11px]">' + escapeHtml(l.ip) + '</td>' +
+            '<td class="px-4 py-2.5 text-slate-500 text-[11px]">' + escapeHtml(l.device) + '</td>' +
+            '<td class="px-4 py-2.5 text-center">' + statusBadge + '</td>' +
+          '</tr>';
+        });
+        tbody.innerHTML = html;
+      }).getLogData();
+    }
+
+    function populateDropdowns() {
+      var t = i18n[currentLang];
+      var teamFilter = document.getElementById('team-filter-select');
+      var bulkTeam = document.getElementById('bulk-team-select');
+      var bulkUploader = document.getElementById('bulk-uploader-select');
+      var excelUploader = document.getElementById('excel-uploader-select');
+
+      teamFilter.innerHTML = '<option value="">' + escapeHtml(t.allTeams) + '</option>';
+      bulkTeam.innerHTML = '<option value="">' + escapeHtml(t.noDefaultTeam) + '</option>';
+      bulkUploader.innerHTML = '<option value="">-- เลือกผู้บันทึก --</option>';
+      excelUploader.innerHTML = '<option value="">-- เลือกผู้บันทึก --</option>';
+
+      teamsList.forEach(function(team) {
+        teamFilter.innerHTML += '<option value="' + escapeHtml(team) + '">' + escapeHtml(team) + '</option>';
+        bulkTeam.innerHTML += '<option value="' + escapeHtml(team) + '">' + escapeHtml(team) + '</option>';
+      });
+
+      var loggedInName = currentUser ? (currentUser.displayName || currentUser.username) : '';
+
+      uploaderList.forEach(function(upName) {
+        var isSelected = (loggedInName && upName.toLowerCase() === loggedInName.toLowerCase()) ? 'selected' : '';
+        bulkUploader.innerHTML += '<option value="' + escapeHtml(upName) + '" ' + isSelected + '>' + escapeHtml(upName) + '</option>';
+        excelUploader.innerHTML += '<option value="' + escapeHtml(upName) + '" ' + isSelected + '>' + escapeHtml(upName) + '</option>';
+      });
+
+      populateVjFilterOptions('');
+      populateBulkVjOptions('');
+    }
+
+    function populateVjFilterOptions(selectedTeam) {
+      var t = i18n[currentLang];
+      var vjFilter = document.getElementById('vj-filter-select');
+      vjFilter.innerHTML = '<option value="">' + escapeHtml(t.allVjs) + '</option>';
+
+      vjList.forEach(function(item) {
+        if (!selectedTeam || item.team === selectedTeam) {
+          vjFilter.innerHTML += '<option value="' + escapeHtml(item.vj) + '">' + escapeHtml(item.vj) + ' (' + escapeHtml(item.team) + ')</option>';
+        }
+      });
+    }
+
+    function populateBulkVjOptions(selectedTeam) {
+      var t = i18n[currentLang];
+      var bulkVj = document.getElementById('bulk-vj-select');
+      bulkVj.innerHTML = '<option value="">' + escapeHtml(t.noDefaultVj) + '</option>';
+
+      vjList.forEach(function(item) {
+        if (!selectedTeam || item.team === selectedTeam) {
+          bulkVj.innerHTML += '<option value="' + escapeHtml(item.vj) + '">' + escapeHtml(item.vj) + ' (' + escapeHtml(item.team) + ')</option>';
+        }
+      });
+    }
+
+    function onTeamFilterChange() {
+      var teamVal = document.getElementById('team-filter-select').value;
+      populateVjFilterOptions(teamVal);
+      applyFilters();
+    }
+
+    function onBulkTeamChange() {
+      var teamVal = document.getElementById('bulk-team-select').value;
+      populateBulkVjOptions(teamVal);
+    }
+
+    function normalizeVjNameJS(rawName) {
+      if (!rawName) return '-';
+      var str = String(rawName).trim();
+      var clean = str.replace(/^(Z[-_]?|VJ[-_]?|MC[-_]?|主播\d*[-_]?|Cast\d*[-_]?)/i, '').trim();
+      if (!clean) clean = str;
+
+      for (var i = 0; i < vjList.length; i++) {
+        var sysVj = vjList[i].vj;
+        if (clean.toLowerCase() === sysVj.toLowerCase() || str.toLowerCase() === sysVj.toLowerCase()) {
+          return sysVj;
+        }
+      }
+      return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
+    }
+
+    function extractTikTokIdJS(text) {
+      if (!text) return '';
+      var str = String(text).trim();
+      var m = str.match(/tiktok\.com\/@([a-zA-Z0-9_\.\-]+)/i);
+      if (m && m[1]) return m[1].replace(/[\/\?#].*$/, '').trim();
+      var m2 = str.match(/@([a-zA-Z0-9_\.\-]+)/);
+      if (m2 && m2[1]) return m2[1].replace(/[\/\?#].*$/, '').trim();
+      return str.split(/[\?\s\/,]/)[0].replace(/^@/, '').trim();
+    }
+
+    /**
+     * ค้นหาชื่อทีมโดยยึดตามชื่อ VJ เป็นหลัก
+     */
+    function getTeamForVjJS(vjName, vjToTeamMap) {
+      if (!vjName || vjName === '-') return 'ไม่ระบุทีม';
+      var clean = vjName.trim().toLowerCase();
+
+      if (vjToTeamMap[clean] && vjToTeamMap[clean] !== 'ไม่ระบุทีม' && vjToTeamMap[clean] !== '-') {
+        return vjToTeamMap[clean];
+      }
+
+      for (var i = 0; i < vjList.length; i++) {
+        var sysVj = vjList[i].vj.trim().toLowerCase();
+        if (clean === sysVj || clean.includes(sysVj) || sysVj.includes(clean)) {
+          if (vjList[i].team && vjList[i].team !== 'ไม่ระบุทีม' && vjList[i].team !== '-') {
+            return vjList[i].team;
+          }
+        }
+      }
+
+      if (DEFAULT_VJ_CLIENT_MAP[clean]) {
+        return DEFAULT_VJ_CLIENT_MAP[clean];
+      }
+
+      return 'ไม่ระบุทีม';
+    }
+
+    async function handleExcelFilesSelect(event) {
+      var files = Array.from(event.target.files);
+      if (!files || files.length === 0) return;
+      
+      selectedExcelFiles = files;
+      var container = document.getElementById('excel-files-container');
+      var previewDiv = document.getElementById('excel-file-list-preview');
+      
+      container.innerHTML = '';
+      files.forEach(function(f) {
+        container.innerHTML += '<div class="flex items-center justify-between bg-slate-100 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700">' +
+          '<span><i class="fa-solid fa-file-excel text-emerald-600 mr-2"></i>' + escapeHtml(f.name) + '</span>' +
+          '<span class="text-slate-400 font-mono">' + (f.size / 1024).toFixed(1) + ' KB</span>' +
+        '</div>';
+      });
+      previewDiv.classList.remove('hidden');
+
+      await generateExcelPreview();
+    }
+
+    async function generateExcelPreview() {
+      var statusDiv = document.getElementById('excel-upload-status');
+      statusDiv.className = "p-3 rounded-xl text-xs font-medium bg-blue-50 text-blue-700 block";
+      statusDiv.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> กำลังอ่านและดึงชื่อทีมให้อัตโนมัติตาม VJ เป็นหลัก...';
+
+      if (!vjList || vjList.length === 0) {
+        await new Promise(function(resolve) {
+          google.script.run.withSuccessHandler(function(res) {
+            if (res) {
+              teamsList = res.teams || [];
+              vjList = res.vjList || [];
+              uploaderList = res.uploaders || [];
+              populateDropdowns();
+            }
+            resolve();
+          }).withFailureHandler(function() { resolve(); }).getVjAndTeamData();
+        });
+      }
+
+      parsedPreviewItems = [];
+      var detectedVjs = new Set();
+
+      var vjToTeamMap = {};
+      vjList.forEach(function(item) {
+        if (item.vj) vjToTeamMap[item.vj.toLowerCase()] = item.team || '-';
+      });
+
+      try {
+        for (var f of selectedExcelFiles) {
+          var data = await f.arrayBuffer();
+          var workbook = XLSX.read(data, { type: 'array' });
+
+          workbook.SheetNames.forEach(function(sheetName) {
+            if (/主播\d*|Cast\d*/i.test(sheetName) || sheetName.includes('Cast') || sheetName.includes('主播')) {
+              var worksheet = workbook.Sheets[sheetName];
+              var rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+              if (!rows || rows.length < 3) return;
+
+              var rawVj = '';
+              if (rows[2] && rows[2][0]) rawVj = String(rows[2][0]).trim();
+              if (!rawVj && rows[1] && rows[1][0]) rawVj = String(rows[1][0]).trim();
+
+              var vjName = normalizeVjNameJS(rawVj);
+              if (vjName !== '-') detectedVjs.add(vjName);
+
+              // ดึงชื่อทีมโดยยึดตาม VJ เป็นหลัก
+              var autoTeamName = getTeamForVjJS(vjName, vjToTeamMap);
+
+              var headerIdx = -1;
+              for (var r = 0; r < Math.min(10, rows.length); r++) {
+                var rowStr = JSON.stringify(rows[r] || '').toLowerCase();
+                if (rowStr.includes('giver nickname') || rowStr.includes('用户id') || rowStr.includes('user id') || rowStr.includes('用户昵称')) {
+                  headerIdx = r;
+                  break;
+                }
+              }
+
+              if (headerIdx !== -1) {
+                for (var i = headerIdx + 1; i < rows.length; i++) {
+                  var row = rows[i];
+                  if (row && row.length >= 3) {
+                    var userNick = row[1] ? String(row[1]).trim() : '';
+                    var userIdOrUrl = row[2] ? String(row[2]).trim() : '';
+                    var coins = parseFloat(row[3]) || 0;
+
+                    if (userIdOrUrl && userIdOrUrl.toLowerCase() !== 'nan') {
+                      var cleanId = extractTikTokIdJS(userIdOrUrl) || extractTikTokIdJS(userNick);
+                      if (cleanId) {
+                        var existingKey = cleanId.toLowerCase() + '|' + vjName.toLowerCase();
+                        var existingUser = window.userMap[existingKey];
+                        var existingMonthly = existingUser ? (existingUser.monthlyCoins || 0) : 0;
+
+                        parsedPreviewItems.push({
+                          tiktokId: cleanId,
+                          userName: userNick || cleanId,
+                          vjName: vjName,
+                          teamName: autoTeamName,
+                          tiktokUrl: 'https://www.tiktok.com/@' + cleanId,
+                          coins: coins,
+                          monthlyCoins: existingMonthly + coins
+                        });
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          });
+        }
+
+        statusDiv.classList.add('hidden');
+
+        if (parsedPreviewItems.length === 0) {
+          showStatusModal('warning', 'ไม่พบข้อมูล', 'ไม่พบข้อมูล User ในชีต Cast/主播 ของไฟล์ Excel ที่เลือก');
+          clearExcelPreview();
+          return;
+        }
+
+        renderPreviewTable(parsedPreviewItems, Array.from(detectedVjs));
+
+      } catch (err) {
+        statusDiv.className = "p-3 rounded-xl text-xs font-medium bg-red-50 text-red-700 block";
+        statusDiv.innerHTML = '<i class="fa-solid fa-circle-xmark mr-2"></i> อ่านไฟล์ล้มเหลว: ' + escapeHtml(err.message);
+      }
+    }
+
+    function renderPreviewTable(items, vjs) {
+      var tbody = document.getElementById('preview-table-body');
+      document.getElementById('preview-total-count').innerText = items.length;
+      document.getElementById('preview-vj-list').innerText = vjs.length > 0 ? vjs.join(', ') : '-';
+
+      var html = '';
+      items.forEach(function(item, idx) {
+        html += '<tr class="hover:bg-slate-50">' +
+          '<td class="px-4 py-2 font-mono text-slate-400">' + (idx + 1) + '</td>' +
+          '<td class="px-4 py-2 font-bold text-slate-800">@' + escapeHtml(item.tiktokId) + '</td>' +
+          '<td class="px-4 py-2 font-medium text-slate-700">' + escapeHtml(item.userName) + '</td>' +
+          '<td class="px-4 py-2"><span class="bg-purple-50 text-purple-700 font-bold px-2.5 py-0.5 rounded-full text-[11px] border border-purple-200">' + escapeHtml(item.vjName) + '</span></td>' +
+          '<td class="px-4 py-2"><span class="bg-indigo-50 text-indigo-700 font-semibold px-2.5 py-0.5 rounded-md text-[11px] border border-indigo-200">' + escapeHtml(item.teamName) + '</span></td>' +
+          '<td class="px-4 py-2 text-right font-mono text-amber-600 font-bold">' + (item.coins || 0).toLocaleString() + '</td>' +
+          '<td class="px-4 py-2 text-right font-mono text-indigo-600 font-bold">' + (item.monthlyCoins || 0).toLocaleString() + '</td>' +
+        '</tr>';
+      });
+
+      tbody.innerHTML = html;
+      document.getElementById('preview-data-section').classList.remove('hidden');
+    }
+
+    function clearExcelPreview() {
+      parsedPreviewItems = [];
+      selectedExcelFiles = [];
+      document.getElementById('excel-file-input').value = '';
+      document.getElementById('excel-file-list-preview').classList.add('hidden');
+      document.getElementById('preview-data-section').classList.add('hidden');
+      document.getElementById('excel-upload-status').classList.add('hidden');
+    }
+
+    function confirmSubmitExcelUpload() {
+      if (!parsedPreviewItems || parsedPreviewItems.length === 0) {
+        showStatusModal('warning', 'คำเตือน', 'ไม่มีข้อมูลสำหรับนำเข้า');
+        return;
+      }
+
+      var customUploader = document.getElementById('excel-uploader-select').value;
+      var customDate = document.getElementById('excel-date-select').value;
+      var statusDiv = document.getElementById('excel-upload-status');
+
+      statusDiv.className = "p-4 rounded-xl text-sm font-medium bg-blue-50 text-blue-700 block";
+      statusDiv.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> กำลังบันทึกข้อมูลและคำนวณเหรียญสะสมลง Google Sheets...';
+
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          statusDiv.className = "p-4 rounded-xl text-sm font-medium bg-emerald-50 text-emerald-700 block";
+          statusDiv.innerHTML = '<i class="fa-solid fa-circle-check mr-2"></i> ' + escapeHtml(res.message);
+          showStatusModal('success', 'บันทึกข้อมูลสำเร็จ', res.message);
+          clearExcelPreview();
+          loadInitialData(false);
+        } else {
+          statusDiv.className = "p-4 rounded-xl text-sm font-medium bg-red-50 text-red-700 block";
+          statusDiv.innerHTML = '<i class="fa-solid fa-circle-xmark mr-2"></i> ' + escapeHtml(res.message);
+          showStatusModal('error', 'บันทึกไม่สำเร็จ', res.message);
+        }
+      }).processParsedExcelData(parsedPreviewItems, customDate, customUploader, currentUser, cachedClientInfo);
+    }
+
+    function updateTopUserBanner() {
+      if (!allUsers || allUsers.length === 0) return;
+
+      var userGroupMap = {};
+      allUsers.forEach(function(u) {
+        var cleanId = u.tiktokId.replace(/^@/, '').trim();
+        var key = cleanId.toLowerCase();
+        if (!key) return;
+
+        if (!userGroupMap[key]) {
+          userGroupMap[key] = {
+            tiktokId: cleanId,
+            userName: u.userName || cleanId,
+            totalDays: u.totalDays || 1,
+            vjs: []
+          };
+        }
+
+        var vjName = u.vjName ? u.vjName.trim() : '-';
+        if (vjName !== '-' && !userGroupMap[key].vjs.includes(vjName)) {
+          userGroupMap[key].vjs.push(vjName);
+        }
+      });
+
+      var sortedList = Object.keys(userGroupMap).map(function(k) { return userGroupMap[k]; });
+      sortedList.sort(function(a, b) { return b.totalDays - a.totalDays; });
+
+      var top1 = sortedList[0];
+      if (top1) {
+        var avatarUrl = "https://unavatar.io/tiktok/" + encodeURIComponent(top1.tiktokId);
+        var fallbackAvatar = "https://ui-avatars.com/api/?name=" + encodeURIComponent(top1.userName || top1.tiktokId) + "&background=f59e0b&color=fff&bold=true";
+
+        var imgEl = document.getElementById('banner-user-avatar');
+        imgEl.src = avatarUrl;
+        imgEl.onerror = function() { this.src = fallbackAvatar; };
+
+        document.getElementById('banner-user-id').innerText = '@' + top1.tiktokId;
+        document.getElementById('banner-user-name').innerText = top1.userName || top1.tiktokId;
+        document.getElementById('banner-user-days').innerText = top1.totalDays + ' วัน';
+        document.getElementById('banner-user-vjs-count').innerText = top1.vjs.length + ' คน';
+
+        var tagsContainer = document.getElementById('banner-vj-tags');
+        if (top1.vjs.length === 0) {
+          tagsContainer.innerHTML = '<span class="text-xs text-white/70">-</span>';
+        } else {
+          var tagsHtml = top1.vjs.map(function(vj) {
+            return '<span class="bg-white/20 backdrop-blur-md text-white text-xs px-2.5 py-0.5 rounded-full font-medium border border-white/20">' + escapeHtml(vj) + '</span>';
+          }).join('');
+          tagsContainer.innerHTML = tagsHtml;
+        }
+      }
+    }
+
+    function applyFilters() {
+      var selectedTeam = document.getElementById('team-filter-select').value.trim().toLowerCase();
+      var selectedVJ = document.getElementById('vj-filter-select').value.trim().toLowerCase();
+      var selectedStatus = document.getElementById('status-filter-select').value;
+      var minDays = parseInt(document.getElementById('min-days-filter-select').value || '0', 10);
+      var searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+
+      document.getElementById('stat-selected-team').innerText = selectedTeam ? document.getElementById('team-filter-select').value : ((currentLang === 'th') ? 'ทั้งหมด' : '全部');
+      document.getElementById('stat-selected-vj').innerText = selectedVJ ? document.getElementById('vj-filter-select').value : ((currentLang === 'th') ? 'ทั้งหมด' : '全部');
+
+      var filtered = allUsers.filter(function(user) {
+        var matchTeam = !selectedTeam || user.teamName.toLowerCase() === selectedTeam;
+        var matchVJ = !selectedVJ || user.vjName.toLowerCase() === selectedVJ;
+        var matchStatus = !selectedStatus || (selectedStatus === 'today' ? user.isUpdatedToday : !user.isUpdatedToday);
+        var matchDays = (user.totalDays || 1) >= minDays;
+        var matchSearch = !searchQuery || 
+                            user.tiktokId.toLowerCase().indexOf(searchQuery) !== -1 || 
+                            user.userName.toLowerCase().indexOf(searchQuery) !== -1 ||
+                            user.vjName.toLowerCase().indexOf(searchQuery) !== -1 ||
+                            user.teamName.toLowerCase().indexOf(searchQuery) !== -1;
+        return matchTeam && matchVJ && matchStatus && matchDays && matchSearch;
+      });
+
+      filtered.sort(function(a, b) { return (b.updatedAtTime || 0) - (a.updatedAtTime || 0); });
+
+      document.getElementById('stat-filtered-users').innerText = filtered.length;
+      renderTable(filtered);
+    }
+
+    function openHistoryModalByKey(key) {
+      var u = window.userMap[key];
+      if (!u) return;
+
+      var cleanId = u.tiktokId.replace(/^@/, '');
+      var userAvatarUrl = "https://unavatar.io/tiktok/" + encodeURIComponent(cleanId);
+      var userFallback = "https://ui-avatars.com/api/?name=" + encodeURIComponent(u.userName || cleanId) + "&background=f43f5e&color=fff&bold=true";
+
+      var imgEl = document.getElementById('hist-modal-avatar');
+      imgEl.src = userAvatarUrl;
+      imgEl.onerror = function() { this.src = userFallback; };
+
+      document.getElementById('hist-modal-id').innerText = '@' + cleanId;
+      document.getElementById('hist-modal-name').innerText = u.userName || cleanId;
+      
+      var dates = u.submissionDates || [];
+      document.getElementById('hist-modal-count').innerText = (dates.length) + ' วัน';
+
+      var listContainer = document.getElementById('hist-modal-dates-list');
+      if (dates.length === 0) {
+        listContainer.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">ไม่มีประวัติวันที่บันทึกไว้</div>';
+      } else {
+        var html = '';
+        dates.forEach(function(dStr, idx) {
+          var cleanD = cleanDateDisplay(dStr);
+          if (cleanD) {
+            html += '<div class="flex items-center justify-between bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl text-xs font-medium">' +
+              '<span class="text-slate-700 font-mono"><i class="fa-regular fa-calendar-days text-pink-500 mr-2"></i>' + escapeHtml(cleanD) + '</span>' +
+              '<span class="bg-pink-100 text-pink-700 px-2 py-0.5 rounded text-[10px] font-bold">วันที่ ' + (dates.length - idx) + '</span>' +
+            '</div>';
+          }
+        });
+        listContainer.innerHTML = html;
+      }
+
+      document.getElementById('history-modal').classList.remove('hidden');
+    }
+
+    function closeHistoryModal() {
+      document.getElementById('history-modal').classList.add('hidden');
+    }
+
+    function renderTable(users) {
+      var t = i18n[currentLang];
+      var tbody = document.getElementById('user-table-body');
+      
+      if (users.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="11" class="text-center py-8 text-slate-400"><i class="fa-solid fa-folder-open text-3xl mb-2"></i><p>' + escapeHtml(t.noData) + '</p></td></tr>';
+        return;
+      }
+
+      var html = '';
+      users.forEach(function(u, idx) {
+        var cleanTiktokId = u.tiktokId.replace(/^@/, '').trim();
+        var cleanVj = (u.vjName || '-').trim();
+        var userKey = cleanTiktokId.toLowerCase() + '|' + cleanVj.toLowerCase();
+        var userKeyEnc = encodeURIComponent(userKey);
+
+        var tiktokUrl = u.tiktokUrl || ('https://www.tiktok.com/@' + cleanTiktokId);
+        var cleanVjTiktokId = (u.vjTiktokId || u.vjName || '').replace(/^@/, '').trim();
+
+        var userAvatarUrl = "https://unavatar.io/tiktok/" + encodeURIComponent(cleanTiktokId);
+        var userFallbackAvatar = "https://ui-avatars.com/api/?name=" + encodeURIComponent(u.userName || cleanTiktokId) + "&background=f43f5e&color=fff&bold=true";
+
+        var vjAvatarUrl = "https://unavatar.io/tiktok/" + encodeURIComponent(cleanVjTiktokId);
+        var vjFallbackAvatar = "https://ui-avatars.com/api/?name=" + encodeURIComponent(u.vjName || 'VJ') + "&background=6366f1&color=fff&bold=true";
+
+        var todayStatusBadge = u.isUpdatedToday ? 
+          '<span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-2xs"><i class="fa-solid fa-circle-check text-emerald-500"></i> ' + escapeHtml(t.statusUpdatedToday) + '</span>' : 
+          '<span class="inline-flex items-center gap-1 bg-slate-100 text-slate-500 border border-slate-200 px-2.5 py-1 rounded-full text-[11px] font-medium"><i class="fa-solid fa-circle-minus text-slate-400"></i> ' + escapeHtml(t.statusNoUpdateToday) + '</span>';
+
+        var rowAnimClass = u.isUpdatedToday ? 'animate-row-insert' : (idx < 2 ? 'animate-row-update' : '');
+
+        html += '<tr class="hover:bg-slate-50/80 transition-all ' + rowAnimClass + '">' +
+          '<td class="px-4 py-3 font-semibold text-slate-800">' +
+            '<div class="flex items-center gap-3">' +
+              '<img src="' + userAvatarUrl + '" onerror="this.onerror=null; this.src='' + userFallbackAvatar + '';" class="w-10 h-10 rounded-full object-cover border-2 border-pink-500/30 shadow-xs flex-shrink-0" alt="User Profile" />' +
+              '<div>' +
+                '<span class="inline-flex items-center gap-1 bg-slate-100 text-slate-800 px-2.5 py-1 rounded-lg text-xs font-bold">' +
+                  '<i class="fa-brands fa-tiktok text-pink-600"></i> @' + escapeHtml(cleanTiktokId) +
+                '</span>' +
+              '</div>' +
+            '</div>' +
+          '</td>' +
+          '<td class="px-4 py-3 font-medium text-slate-700">' + escapeHtml(u.userName || '-') + '</td>' +
+          
+          '<td class="px-4 py-3 text-center">' +
+            '<button data-action="history" data-key="' + userKeyEnc + '" class="inline-flex items-center gap-1.5 bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 font-bold px-3 py-1 rounded-full text-xs shadow-2xs transition-all cursor-pointer">' +
+              '<i class="fa-regular fa-calendar-days text-pink-500"></i> ส่งแล้ว ' + (u.totalDays || 1) + ' วัน' +
+            '</button>' +
+          '</td>' +
+
+          '<td class="px-4 py-3 text-right font-mono font-bold text-amber-600">' + (u.todayCoins || 0).toLocaleString() + '</td>' +
+          '<td class="px-4 py-3 text-right font-mono font-bold text-indigo-600">' + (u.monthlyCoins || 0).toLocaleString() + '</td>' +
+
+          '<td class="px-4 py-3 text-center">' + todayStatusBadge + '</td>' +
+          '<td class="px-4 py-3">' +
+            '<a href="' + escapeHtml(tiktokUrl) + '" target="_blank" class="inline-flex items-center gap-1 text-pink-600 hover:text-pink-700 font-medium hover:underline text-xs">' +
+              '<i class="fa-solid fa-arrow-up-right-from-square"></i> ' + escapeHtml(t.viewProfile) +
+            '</a>' +
+          '</td>' +
+          '<td class="px-4 py-3">' +
+            '<span class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold px-2.5 py-0.5 rounded-md">' +
+              escapeHtml(u.teamName || '-') +
+            '</span>' +
+          '</td>' +
+          '<td class="px-4 py-3">' +
+            '<div class="inline-flex items-center gap-2 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">' +
+              '<img src="' + vjAvatarUrl + '" onerror="this.onerror=null; this.src='' + vjFallbackAvatar + '';" class="w-6 h-6 rounded-full object-cover border border-rose-300 flex-shrink-0" alt="VJ Profile" />' +
+              '<span class="text-xs font-semibold text-rose-700">' + escapeHtml(u.vjName || '-') + '</span>' +
+            '</div>' +
+          '</td>' +
+          '<td class="px-4 py-3 text-xs text-slate-500">' +
+            '<div class="font-medium text-slate-700"><i class="fa-regular fa-clock text-slate-400 mr-1"></i>' + escapeHtml(u.updatedAt || '-') + '</div>' +
+            '<div class="text-[10px] text-pink-600 font-semibold mt-0.5"><i class="fa-solid fa-user-pen mr-1"></i>' + escapeHtml(u.uploadedBy || 'System') + '</div>' +
+          '</td>' +
+          '<td class="px-4 py-3 text-center">' +
+            '<button data-action="delete" data-key="' + userKeyEnc + '" class="text-slate-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50" title="Delete">' +
+              '<i class="fa-solid fa-trash-can"></i>' +
+            '</button>' +
+          '</td>' +
+        '</tr>';
+      });
+      tbody.innerHTML = html;
+    }
+
+    function renderSummaryTab() {
+      if (!allUsers || allUsers.length === 0) {
+        document.getElementById('summary-table-body').innerHTML = 
+          '<tr><td colspan="6" class="text-center py-8 text-slate-400"><i class="fa-solid fa-folder-open text-3xl mb-2"></i><p>' + escapeHtml(i18n[currentLang].noData) + '</p></td></tr>';
+        return;
+      }
+
+      var searchQuery = (document.getElementById('summary-search-input').value || '').trim().toLowerCase();
+      var userGroupMap = {};
+      var vjCountMap = {};
+      var teamCountMap = {};
+
+      allUsers.forEach(function(u) {
+        var cleanId = u.tiktokId.replace(/^@/, '').trim();
+        var key = cleanId.toLowerCase();
+        if (!key) return;
+
+        if (!userGroupMap[key]) {
+          userGroupMap[key] = {
+            tiktokId: cleanId,
+            userName: u.userName || cleanId,
+            vjs: [],
+            teams: new Set(),
+            submissionDates: u.submissionDates || [],
+            totalDays: u.totalDays || 1,
+            isUpdatedToday: false,
+            firstKey: cleanId.toLowerCase() + '|' + (u.vjName || '-').trim().toLowerCase()
+          };
+        }
+
+        if (u.isUpdatedToday) userGroupMap[key].isUpdatedToday = true;
+
+        var vjName = u.vjName ? u.vjName.trim() : '-';
+        var vjKey = vjName.toLowerCase();
+
+        if (vjName !== '-') {
+          vjCountMap[vjKey] = vjCountMap[vjKey] || { name: vjName, count: 0 };
+          vjCountMap[vjKey].count += 1;
+        }
+
+        var teamName = u.teamName || '-';
+        if (teamName !== '-') {
+          teamCountMap[teamName] = (teamCountMap[teamName] || 0) + 1;
+        }
+
+        var hasVj = userGroupMap[key].vjs.some(function(v) { return v.vjName.toLowerCase() === vjKey; });
+        if (!hasVj && vjName !== '-') {
+          userGroupMap[key].vjs.push({
+            vjName: vjName,
+            vjTiktokId: u.vjTiktokId || vjName,
+            teamName: teamName
+          });
+        }
+
+        if (teamName !== '-') {
+          userGroupMap[key].teams.add(teamName);
+        }
+      });
+
+      var summaryList = Object.keys(userGroupMap).map(function(k) { return userGroupMap[k]; });
+
+      summaryList.sort(function(a, b) { return b.totalDays - a.totalDays; });
+      var topUserByDays = summaryList[0];
+
+      var vjUserList = summaryList.slice().sort(function(a, b) { return b.vjs.length - a.vjs.length; });
+      var topUserByVjs = vjUserList[0];
+
+      var topVjName = '-';
+      var maxVjCount = 0;
+      Object.keys(vjCountMap).forEach(function(vk) {
+        if (vjCountMap[vk].count > maxVjCount) {
+          maxVjCount = vjCountMap[vk].count;
+          topVjName = vjCountMap[vk].name;
+        }
+      });
+
+      if (topUserByDays) {
+        var avatarUrl1 = "https://unavatar.io/tiktok/" + encodeURIComponent(topUserByDays.tiktokId);
+        var fallback1 = "https://ui-avatars.com/api/?name=" + encodeURIComponent(topUserByDays.userName || topUserByDays.tiktokId) + "&background=f43f5e&color=fff&bold=true";
+        var img1 = document.getElementById('stat-top-user-avatar');
+        img1.src = avatarUrl1;
+        img1.onerror = function() { this.src = fallback1; };
+
+        document.getElementById('stat-top-user-name').innerText = '@' + topUserByDays.tiktokId;
+        document.getElementById('stat-top-user-sub').innerText = topUserByDays.userName || '-';
+        document.getElementById('stat-top-user-count').innerText = topUserByDays.totalDays + ' วัน';
+      }
+
+      if (topUserByVjs) {
+        var avatarUrl2 = "https://unavatar.io/tiktok/" + encodeURIComponent(topUserByVjs.tiktokId);
+        var fallback2 = "https://ui-avatars.com/api/?name=" + encodeURIComponent(topUserByVjs.userName || topUserByVjs.tiktokId) + "&background=6366f1&color=fff&bold=true";
+        var img2 = document.getElementById('stat-top-vjuser-avatar');
+        img2.src = avatarUrl2;
+        img2.onerror = function() { this.src = fallback2; };
+
+        document.getElementById('stat-top-vjuser-name').innerText = '@' + topUserByVjs.tiktokId;
+        document.getElementById('stat-top-vjuser-sub').innerText = topUserByVjs.userName || '-';
+        document.getElementById('stat-top-vjuser-count').innerText = 'ส่งให้ ' + topUserByVjs.vjs.length + ' VJs';
+      }
+
+      document.getElementById('stat-unique-users').innerText = summaryList.length;
+      document.getElementById('stat-top-vj-name').innerText = topVjName;
+      document.getElementById('stat-top-vj-count').innerText = maxVjCount + ' Users';
+
+      renderCharts(summaryList.slice(0, 10), teamCountMap);
+
+      var filteredSummary = summaryList.filter(function(item) {
+        if (!searchQuery) return true;
+        var matchUser = item.tiktokId.toLowerCase().includes(searchQuery) || item.userName.toLowerCase().includes(searchQuery);
+        var matchVj = item.vjs.some(function(v) { return v.vjName.toLowerCase().includes(searchQuery); });
+        return matchUser || matchVj;
+      });
+
+      var t = i18n[currentLang];
+      var tbody = document.getElementById('summary-table-body');
+
+      if (filteredSummary.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400"><i class="fa-solid fa-folder-open text-3xl mb-2"></i><p>' + escapeHtml(t.noData) + '</p></td></tr>';
+        return;
+      }
+
+      var html = '';
+      filteredSummary.forEach(function(item, idx) {
+        var rank = idx + 1;
+        var rankBadge = '';
+        if (rank === 1) rankBadge = '<span class="inline-flex items-center justify-center w-7 h-7 bg-amber-100 text-amber-700 rounded-full font-bold text-xs shadow-2xs"><i class="fa-solid fa-trophy text-amber-500 mr-1"></i>1</span>';
+        else if (rank === 2) rankBadge = '<span class="inline-flex items-center justify-center w-7 h-7 bg-slate-200 text-slate-700 rounded-full font-bold text-xs"><i class="fa-solid fa-medal text-slate-400 mr-1"></i>2</span>';
+        else if (rank === 3) rankBadge = '<span class="inline-flex items-center justify-center w-7 h-7 bg-amber-800/10 text-amber-800 rounded-full font-bold text-xs"><i class="fa-solid fa-award text-amber-700 mr-1"></i>3</span>';
+        else rankBadge = '<span class="inline-flex items-center justify-center w-7 h-7 bg-slate-100 text-slate-600 rounded-full font-semibold text-xs">' + rank + '</span>';
+
+        var userAvatarUrl = "https://unavatar.io/tiktok/" + encodeURIComponent(item.tiktokId);
+        var userFallback = "https://ui-avatars.com/api/?name=" + encodeURIComponent(item.userName || item.tiktokId) + "&background=f43f5e&color=fff&bold=true";
+
+        var vjBadgesHtml = '';
+        if (item.vjs.length === 0) {
+          vjBadgesHtml = '<span class="text-xs text-slate-400">-</span>';
+        } else {
+          vjBadgesHtml = '<div class="flex flex-wrap gap-1.5">';
+          item.vjs.forEach(function(v) {
+            var cleanVjTiktok = (v.vjTiktokId || v.vjName).replace(/^@/, '').trim();
+            var vjAvatar = "https://unavatar.io/tiktok/" + encodeURIComponent(cleanVjTiktok);
+            var vjFallback = "https://ui-avatars.com/api/?name=" + encodeURIComponent(v.vjName) + "&background=6366f1&color=fff&bold=true";
+
+            vjBadgesHtml += '<div class="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full text-xs shadow-2xs">' +
+              '<img src="' + vjAvatar + '" onerror="this.onerror=null; this.src='' + vjFallback + '';" class="w-5 h-5 rounded-full object-cover border border-rose-300" />' +
+              '<span class="font-bold text-rose-700">' + escapeHtml(v.vjName) + '</span>' +
+              '<span class="bg-indigo-100 text-indigo-700 text-[10px] px-1.5 py-0.2 rounded font-semibold">' + escapeHtml(v.teamName) + '</span>' +
+            '</div>';
+          });
+          vjBadgesHtml += '</div>';
+        }
+
+        var teamsArr = Array.from(item.teams);
+        var teamsHtml = teamsArr.map(function(tm) {
+          return '<span class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-semibold px-2 py-0.5 rounded-md inline-block mr-1 mb-1">' + escapeHtml(tm) + '</span>';
+        }).join('') || '-';
+
+        var firstKeyEnc = encodeURIComponent(item.firstKey);
+
+        html += '<tr class="hover:bg-slate-50 transition-colors animate-row-insert">' +
+          '<td class="px-5 py-4 text-center">' + rankBadge + '</td>' +
+          '<td class="px-5 py-4 font-semibold text-slate-800">' +
+            '<div class="flex items-center gap-3">' +
+              '<img src="' + userAvatarUrl + '" onerror="this.onerror=null; this.src='' + userFallback + '';" class="w-10 h-10 rounded-full object-cover border-2 border-pink-500/30 shadow-sm flex-shrink-0" />' +
+              '<div>' +
+                '<div class="font-bold text-slate-800 text-xs">@' + escapeHtml(item.tiktokId) + '</div>' +
+                '<div class="text-[11px] text-slate-500 font-normal">' + escapeHtml(item.userName) + '</div>' +
+              '</div>' +
+            '</div>' +
+          '</td>' +
+          '<td class="px-5 py-4 text-center">' +
+            '<span class="bg-pink-100 text-pink-700 font-bold px-3 py-1 rounded-full text-xs border border-pink-200 shadow-2xs">' +
+              item.totalDays + ' วัน' +
+            '</span>' +
+          '</td>' +
+          '<td class="px-5 py-4">' + vjBadgesHtml + '</td>' +
+          '<td class="px-5 py-4">' + teamsHtml + '</td>' +
+          '<td class="px-5 py-4 text-center">' +
+            '<button data-action="history-summary" data-key="' + firstKeyEnc + '" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 px-3 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer">' +
+              '<i class="fa-regular fa-calendar-days text-pink-600"></i> ดูวันไหนบ้าง' +
+            '</button>' +
+          '</td>' +
+        '</tr>';
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    function renderCharts(topUsers, teamCountMap) {
+      var userLabels = topUsers.map(function(u) { return '@' + u.tiktokId; });
+      var userDaysData = topUsers.map(function(u) { return u.totalDays; });
+
+      var ctx1 = document.getElementById('topUserChart').getContext('2d');
+      if (topUserChartInstance) topUserChartInstance.destroy();
+
+      topUserChartInstance = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: userLabels,
+          datasets: [{
+            label: 'จำนวนวันที่ส่งข้อมูล (วัน)',
+            data: userDaysData,
+            backgroundColor: 'rgba(244, 63, 94, 0.85)',
+            borderColor: 'rgba(244, 63, 94, 1)',
+            borderWidth: 1,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 } },
+            x: { ticks: { font: { family: 'Kanit', size: 10 } } }
+          }
+        }
+      });
+
+      var teamLabels = Object.keys(teamCountMap);
+      var teamData = teamLabels.map(function(k) { return teamCountMap[k]; });
+
+      var ctx2 = document.getElementById('teamDoughnutChart').getContext('2d');
+      if (teamDoughnutChartInstance) teamDoughnutChartInstance.destroy();
+
+      teamDoughnutChartInstance = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: teamLabels,
+          datasets: [{
+            data: teamData,
+            backgroundColor: [
+              '#f43f5e', '#6366f1', '#10b981', '#f59e0b', 
+              '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'
+            ]
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { font: { family: 'Kanit', size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function updateStats() {
+      document.getElementById('stat-total-users').innerText = allUsers.length;
+      var todayCount = allUsers.filter(function(u) { return u.isUpdatedToday; }).length;
+      document.getElementById('stat-today-users').innerText = todayCount;
+    }
+
+    function showTableLoading() {
+      var t = i18n[currentLang];
+      document.getElementById('user-table-body').innerHTML = '<tr><td colspan="11" class="text-center py-8 text-slate-400"><i class="fa-solid fa-spinner fa-spin text-2xl text-pink-500 mb-2"></i><p>' + escapeHtml(t.loading) + '</p></td></tr>';
+    }
+
+    function submitBulkUpload() {
+      var text = document.getElementById('bulk-input').value.trim();
+      var defaultTeam = document.getElementById('bulk-team-select').value;
+      var defaultVj = document.getElementById('bulk-vj-select').value;
+      var customDate = document.getElementById('bulk-date-select').value;
+      var customUploader = document.getElementById('bulk-uploader-select').value;
+
+      if (!text) {
+        showStatusModal('warning', 'คำเตือน / 警告', (currentLang === 'th') ? 'กรุณาวางข้อความหรือลิงก์ก่อนกดอัปโหลด' : '请在上传前粘贴文本或链接');
+        return;
+      }
+
+      var statusDiv = document.getElementById('import-status');
+      statusDiv.className = "p-4 rounded-xl text-sm font-medium bg-blue-50 text-blue-700 block";
+      statusDiv.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> กำลังประมวลผล บันทึกข้อมูลตามวันที่และผู้บันทึกที่เลือก...';
+
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          statusDiv.className = "p-4 rounded-xl text-sm font-medium bg-emerald-50 text-emerald-700 block";
+          statusDiv.innerHTML = '<i class="fa-solid fa-circle-check mr-2"></i> ' + escapeHtml(res.message);
+          document.getElementById('bulk-input').value = '';
+          showStatusModal('success', 'บันทึกข้อมูลสำเร็จ / 上传成功', res.message);
+          loadInitialData(false);
+        } else {
+          statusDiv.className = "p-4 rounded-xl text-sm font-medium bg-red-50 text-red-700 block";
+          statusDiv.innerHTML = '<i class="fa-solid fa-circle-xmark mr-2"></i> ' + escapeHtml(res.message);
+          showStatusModal('error', 'บันทึกข้อมูลไม่สำเร็จ / 上传失败', res.message);
+        }
+      }).processBulkUpload(text, defaultTeam, defaultVj, customDate, customUploader, currentUser, cachedClientInfo);
+    }
+
+    function handleDeleteUserByKey(key) {
+      var u = window.userMap[key];
+      if (!u) return;
+
+      var t = i18n[currentLang];
+      var confirmMsg = t.deleteConfirm + u.tiktokId + (u.vjName ? (' (VJ: ' + u.vjName + ')') : '') + ' ?';
+      
+      showStatusModal('confirm', 'ยืนยันการลบข้อมูล / 确认删除', confirmMsg, function() {
+        google.script.run.withSuccessHandler(function(res) {
+          if (res.success) {
+            showStatusModal('success', 'ลบข้อมูลสำเร็จ / 删除成功', res.message);
+          } else {
+            showStatusModal('error', 'ลบข้อมูลไม่สำเร็จ / 删除失败', res.message);
+          }
+          loadInitialData(false);
+        }).deleteUser(u.tiktokId, u.vjName, currentUser, cachedClientInfo);
+      });
+    }
+  </script>
+</body>
+</html>
