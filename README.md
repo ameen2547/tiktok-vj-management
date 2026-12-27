@@ -10,6 +10,8 @@
 .
 ├── Code.gs             # โค้ดฝั่ง Server (Google Apps Script)
 ├── Index.html          # หน้าจอ Web App (HTML / Tailwind CSS / JavaScript)
+├── WorkSso.gs          # เข้าระบบต่อจาก ACE WORK ATTENDANCE (ดู docs/WORK_SSO.md)
+├── work_sso.html       # หน้าต่างเชื่อมบัญชีครั้งแรก
 ├── appsscript.json     # ไฟล์ Manifest สำหรับตั้งค่า Google Apps Script
 ├── .clasp.json.sample  # ตัวอย่างไฟล์ตั้งค่า Clasp (สำหรับใช้ Clasp CLI)
 ├── .gitignore          # ละเว้นไฟล์ที่ไม่ต้องการอัปขึ้น GitHub
@@ -29,9 +31,10 @@
 2. **นำโค้ดไปใส่ใน Google Apps Script:**
    - เปิด Google Sheets ของคุณ
    - ไปที่เมนู **ส่วนขยาย (Extensions)** > **Apps Script**
-   - สร้างไฟล์ใหม่ 2 ไฟล์:
+   - สร้างไฟล์ใหม่ 4 ไฟล์:
      - `Code.gs` : คัดลอกเนื้อหาจากไฟล์ `Code.gs`
      - `Index.html` : คัดลอกเนื้อหาจากไฟล์ `Index.html`
+     - `WorkSso.gs` และ `work_sso.html` : คัดลอกจากไฟล์ชื่อเดียวกัน (จำเป็น ถ้าขาด หน้าเว็บจะเปิดไม่ได้)
    - (ตัวเลือก) เปิดการมองเห็น `appsscript.json` ในตั้งค่าโครงการ และวางเนื้อหาจาก `appsscript.json`
 
 3. **Deploy Web App:**
