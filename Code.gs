@@ -17,8 +17,11 @@ function getSpreadsheet() {
   }
 }
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
+function doGet(e) {
+  // ACE CENTRAL: opened from ACE WORK with a one-time ?sso= ticket (WorkSso.gs).
+  const sso = aceWorkSsoStart_(e && e.parameter ? e.parameter.sso : '');
+  const page = HtmlService.createHtmlOutputFromFile('Index');
+  return (sso ? HtmlService.createHtmlOutput(aceWorkSsoPage_(page.getContent(), sso)) : page)
     .setTitle('TikTok User & VJ Filter System (08:00 AM Cutoff)')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
